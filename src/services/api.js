@@ -10,7 +10,24 @@ export function getAuthHeaders(extra = {}) {
   };
 }
 
+// The server no longer accepts this login (expired, or the secret was changed):
+// drop it and reload, which shows the admin login screen.
+function handleExpiredLogin(res) {
+  if (res.status === 401 && localStorage.getItem(TOKEN_KEY)) {
+    localStorage.removeItem(TOKEN_KEY);
+    window.location.reload();
+  }
+  return res;
+}
+
+export async function adminFetch(path, { headers, ...options } = {}) {
+  return handleExpiredLogin(
+    await fetch(`${API_URL}${path}`, { ...options, headers: getAuthHeaders(headers) })
+  );
+}
+
 async function parseResponse(res) {
+  handleExpiredLogin(res);
   const text = await res.text();
   let data;
   try {

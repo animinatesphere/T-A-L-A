@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { API_URL, getAuthHeaders } from "../../services/api";
+import { API_URL, adminFetch, getAuthHeaders } from "../../services/api";
 
 export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
 
@@ -149,9 +149,9 @@ export function useLegacyAdminData() {
 
   const fetchSubmissions = async () => {
     try {
-      const response = await fetch(`${API_URL}/submissions`, { headers: getAuthHeaders() });
+      const response = await adminFetch("/submissions");
       const result = await response.json();
-      setSubmissions(result.data);
+      setSubmissions(result.data || []);
     } catch (error) {
       console.error("Error fetching submissions:", error);
     } finally {
@@ -217,9 +217,9 @@ export function useLegacyAdminData() {
 
   const updateSubmissionStatus = async (id, status, notes = "") => {
     try {
-      await fetch(`${API_URL}/submissions/${id}`, {
+      await adminFetch(`/submissions/${id}`, {
         method: "PATCH",
-        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ submission_status: status, admin_notes: notes }),
       });
       showNotify(`Submission ${status} successfully!`);
@@ -234,9 +234,9 @@ export function useLegacyAdminData() {
     if (!window.confirm(`Approve "${submission.book_title}" and add to Award-Winning Books?`)) return;
 
     try {
-      const updateResponse = await fetch(`${API_URL}/submissions/${submission._id}`, {
+      const updateResponse = await adminFetch(`/submissions/${submission._id}`, {
         method: "PATCH",
-        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ submission_status: "approved" }),
       });
       if (!updateResponse.ok) throw new Error("Failed to update submission status");
@@ -295,7 +295,7 @@ export function useLegacyAdminData() {
   const deleteSubmission = async (id) => {
     if (!window.confirm("Are you sure you want to delete this submission?")) return;
     try {
-      await fetch(`${API_URL}/submissions/${id}`, { method: "DELETE", headers: getAuthHeaders() });
+      await adminFetch(`/submissions/${id}`, { method: "DELETE" });
       fetchSubmissions();
     } catch (error) {
       console.error("Error deleting submission:", error);

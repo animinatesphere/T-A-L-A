@@ -8,39 +8,6 @@ const generateToken = (id) => {
   });
 };
 
-// @desc    Register admin
-// @route   POST /api/admin/register
-// @access  Public (Should be protected or removed after first use)
-const registerAdmin = async (req, res) => {
-  const { username, password } = req.body;
-
-  try {
-    const adminExists = await Admin.findOne({ username });
-
-    if (adminExists) {
-      return res.status(400).json({ success: false, error: 'Admin already exists' });
-    }
-
-    const admin = await Admin.create({
-      username,
-      password,
-    });
-
-    if (admin) {
-      res.status(201).json({
-        success: true,
-        _id: admin._id,
-        username: admin.username,
-        token: generateToken(admin._id),
-      });
-    } else {
-      res.status(400).json({ success: false, error: 'Invalid admin data' });
-    }
-  } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
-  }
-};
-
 // @desc    Auth admin & get token
 // @route   POST /api/admin/login
 // @access  Public
@@ -83,7 +50,6 @@ const getAdminProfile = async (req, res) => {
 };
 
 module.exports = {
-  registerAdmin,
   loginAdmin,
   getAdminProfile,
 };

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { DollarSign, Banknote, CheckCircle2, Clock, TrendingUp } from "lucide-react";
-import { API_URL, getAuthHeaders } from "../services/api";
+import { adminFetch } from "../services/api";
 import Card, { StatCard } from "./components/ui/Card";
 import Table, { Td } from "./components/ui/Table";
 import EmptyState from "./components/ui/EmptyState";
@@ -39,7 +39,7 @@ export default function RevenuePage() {
   const [currency, setCurrency] = useState("USD");
 
   useEffect(() => {
-    fetch(`${API_URL}/submissions`, { headers: getAuthHeaders() })
+    adminFetch("/submissions")
       .then((r) => r.json())
       .then((res) => setSubmissions(res.data || []))
       .catch(() => setSubmissions([]));

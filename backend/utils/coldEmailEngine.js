@@ -1,5 +1,5 @@
 const crypto = require("crypto");
-const jwt = require("jsonwebtoken");
+const { signUnsubscribeToken } = require("./unsubscribeToken");
 const { google } = require("googleapis");
 
 const ColdMailbox = require("../models/ColdMailbox");
@@ -278,11 +278,10 @@ async function processSingleSend(send) {
 
   const subject = personalizeTemplate(step.subject, contact);
   const body = personalizeTemplate(step.body, contact);
-  const unsubToken = jwt.sign(
-    { email: contact.email, campaignId: send.campaignId.toString() },
-    process.env.JWT_SECRET || "secret",
-    { expiresIn: "90d" },
-  );
+  const unsubToken = signUnsubscribeToken({
+    email: contact.email,
+    campaignId: send.campaignId.toString(),
+  });
   const unsubUrl = `${process.env.BACKEND_URL || "http://localhost:5000"}/api/cold-email/unsubscribe/${unsubToken}`;
   const fullHtml = buildEmailHtml(body, unsubUrl, subject);
 
