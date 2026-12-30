@@ -2,6 +2,36 @@ const Submission = require('../models/Submission');
 const fs = require('fs');
 const path = require('path');
 
+// The only fields the public form may set. Payment status, amounts, review
+// status, admin notes and file paths are always decided on the server.
+const PUBLIC_FIELDS = [
+  'first_name', 'last_name', 'email', 'relationship_to_author', 'about_aurthor',
+  'author_name', 'pen_name', 'book_title', 'subtitle', 'genre', 'book_series',
+  'book_description', 'date_of_publication', 'barnes_noble_url', 'facebook_url',
+  'instagram_url', 'twitter_url', 'threads_url'
+];
+
+const ADMIN_EDITABLE_FIELDS = ['submission_status', 'admin_notes'];
+
+const EXPECTED_AMOUNT = { USD: 50, NGN: 20000 };
+
+const pick = (source, fields) => Object.fromEntries(
+  fields.filter((field) => source?.[field] !== undefined).map((field) => [field, source[field]])
+);
+
+const sameEmail = (a, b) =>
+  String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+// This route is public, so echo back only what this request sent plus the
+// payment result. Never return other details stored on the record.
+const publicView = (submission, submitted) => ({
+  ...submitted,
+  ...pick(submission, [
+    '_id', 'payment_status', 'payment_amount', 'payment_currency',
+    'payment_reference', 'submission_status'
+  ])
+});
+
 const verifyPayment = async (reference, requestedCurrency) => {
   const currency = String(requestedCurrency || '').toUpperCase();
   let provider;
@@ -75,74 +105,72 @@ const createSubmission = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Unsupported payment currency.' });
     }
 
-    const submissionData = { ...req.body };
-    submissionData.payment_reference = paymentReference;
-    submissionData.payment_currency = paymentCurrency;
-    submissionData.payment_status = 'verification_pending';
-    submissionData.payment_amount = Number(req.body.payment_amount) || 0;
+    const submitted = pick(req.body, PUBLIC_FIELDS);
 
     if (req.files) {
       if (req.files.book_cover) {
-        submissionData.cover_image_url = `/uploads/images/${req.files.book_cover[0].filename}`;
+        submitted.cover_image_url = `/uploads/images/${req.files.book_cover[0].filename}`;
       }
       if (req.files.author_image) {
-        submissionData.author_image_url = `/uploads/images/${req.files.author_image[0].filename}`;
+        submitted.author_image_url = `/uploads/images/${req.files.author_image[0].filename}`;
       }
       if (req.files.about_book_pdf) {
-        submissionData.about_book_pdf_url = `/uploads/documents/${req.files.about_book_pdf[0].filename}`;
+        submitted.about_book_pdf_url = `/uploads/documents/${req.files.about_book_pdf[0].filename}`;
       }
       if (req.files.ebook) {
-        submissionData.ebook_url = `/uploads/documents/${req.files.ebook[0].filename}`;
+        submitted.ebook_url = `/uploads/documents/${req.files.ebook[0].filename}`;
       }
     }
 
+    const submissionData = {
+      ...submitted,
+      payment_reference: paymentReference,
+      payment_currency: paymentCurrency,
+      payment_status: 'verification_pending',
+      payment_amount: EXPECTED_AMOUNT[paymentCurrency]
+    };
+
     let submission = await Submission.findOne({ payment_reference: paymentReference });
-    if (submission?.payment_status === 'completed') {
-      return res.status(200).json({
-        success: true,
-        alreadyCompleted: true,
-        data: submission
+    if (!submission) {
+      try {
+        submission = await Submission.create(submissionData);
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        // Another request saved this reference first; treat this one as a retry
+        submission = await Submission.findOne({ payment_reference: paymentReference });
+        if (!submission) throw error;
+      }
+    }
+
+    // A reference can be retried by the author who used it, not reused by anyone else
+    if (!sameEmail(submission.email, submitted.email)) {
+      return res.status(409).json({
+        success: false,
+        error: 'This payment reference has already been used.'
       });
     }
 
-    try {
-      if (submission) {
-        submission.set(submissionData);
-        await submission.save();
-      } else {
-        submission = await Submission.create(submissionData);
-      }
-    } catch (error) {
-      if (error.code === 11000) {
-        submission = await Submission.findOne({ payment_reference: paymentReference });
-        if (submission?.payment_status === 'completed') {
-          return res.status(200).json({
-            success: true,
-            alreadyCompleted: true,
-            data: submission
-          });
-        }
-        if (submission) {
-          submission.set(submissionData);
-          await submission.save();
-        } else {
-          throw error;
-        }
-      } else {
-        throw error;
-      }
+    if (submission.payment_status === 'completed') {
+      return res.status(200).json({
+        success: true,
+        alreadyCompleted: true,
+        data: publicView(submission, submitted)
+      });
     }
+
+    submission.set(submissionData);
+    await submission.save();
 
     let verifiedPayment;
     try {
-      verifiedPayment = await verifyPayment(paymentReference, req.body.payment_currency);
+      verifiedPayment = await verifyPayment(paymentReference, paymentCurrency);
     } catch (error) {
       console.error(`Payment verification is pending for ${paymentReference}: ${error.message}`);
       return res.status(202).json({
         success: true,
         paymentVerificationPending: true,
         message: 'Submission saved. Payment verification is pending; do not pay again.',
-        data: submission
+        data: publicView(submission, submitted)
       });
     }
 
@@ -152,7 +180,7 @@ const createSubmission = async (req, res) => {
         success: true,
         paymentVerificationPending: true,
         message: 'Submission saved. Payment verification is pending; do not pay again.',
-        data: submission
+        data: publicView(submission, submitted)
       });
     }
 
@@ -165,13 +193,13 @@ const createSubmission = async (req, res) => {
         success: true,
         paymentVerificationPending: true,
         message: 'Submission saved. Payment verification is pending; do not pay again.',
-        data: await Submission.findById(submission._id)
+        data: publicView(await Submission.findById(submission._id), submitted)
       });
     }
 
     res.status(201).json({
       success: true,
-      data: submission
+      data: publicView(submission, submitted)
     });
   } catch (error) {
     if (
@@ -217,7 +245,7 @@ const updateSubmissionStatus = async (req, res) => {
   try {
     const submission = await Submission.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      { $set: pick(req.body, ADMIN_EDITABLE_FIELDS) },
       { new: true, runValidators: true }
     );
 

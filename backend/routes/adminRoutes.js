@@ -1,13 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const {
-  registerAdmin,
   loginAdmin,
   getAdminProfile,
 } = require('../controllers/adminController');
 const { protect } = require('../middleware/authMiddleware');
 
-router.post('/register', registerAdmin);
+// Admin accounts are created with scripts/createAdmin.js, never over HTTP
 router.post('/login', loginAdmin);
 router.get('/profile', protect, getAdminProfile);
 

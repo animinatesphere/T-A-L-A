@@ -269,47 +269,47 @@ export default function BookSubmissionForm() {
       setFilePreviews({ ...filePreviews, ebook_name: "" });
     }
   };
-  const uploadFile = async (file, fileName, bucket) => {
-    try {
-      // URL encode the filename to handle spaces and special characters
-      const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+  // const uploadFile = async (file, fileName, bucket) => {
+  //   try {
+  //     // URL encode the filename to handle spaces and special characters
+  //     const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
 
-      const arrayBuffer = await file.arrayBuffer();
+  //     const arrayBuffer = await file.arrayBuffer();
 
-      console.log(`Uploading to bucket: ${bucket}, file: ${sanitizedFileName}`);
+  //     console.log(`Uploading to bucket: ${bucket}, file: ${sanitizedFileName}`);
 
-      const response = await fetch(
-        `${SUPABASE_URL}/storage/v1/object/${bucket}/${sanitizedFileName}`,
-        {
-          method: "POST",
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            "Content-Type": file.type || "application/octet-stream",
-          },
-          body: arrayBuffer,
-        },
-      );
+  //     const response = await fetch(
+  //       `${SUPABASE_URL}/storage/v1/object/${bucket}/${sanitizedFileName}`,
+  //       {
+  //         method: "POST",
+  //         headers: {
+  //           apikey: SUPABASE_ANON_KEY,
+  //           Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  //           "Content-Type": file.type || "application/octet-stream",
+  //         },
+  //         body: arrayBuffer,
+  //       },
+  //     );
 
-      const result = await response.json();
+  //     const result = await response.json();
 
-      if (response.ok) {
-        console.log("Upload successful:", result);
-        // Return URL-encoded path
-        return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${encodeURIComponent(
-          sanitizedFileName,
-        )}`;
-      } else {
-        console.error("Upload failed:", result);
-        alert(`Upload failed for ${bucket}: ${result.message || result.error}`);
-        return null;
-      }
-    } catch (error) {
-      console.error("Error uploading file:", error);
-      alert(`Error uploading file: ${error.message}`);
-      return null;
-    }
-  };
+  //     if (response.ok) {
+  //       console.log("Upload successful:", result);
+  //       // Return URL-encoded path
+  //       return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${encodeURIComponent(
+  //         sanitizedFileName,
+  //       )}`;
+  //     } else {
+  //       console.error("Upload failed:", result);
+  //       alert(`Upload failed for ${bucket}: ${result.message || result.error}`);
+  //       return null;
+  //     }
+  //   } catch (error) {
+  //     console.error("Error uploading file:", error);
+  //     alert(`Error uploading file: ${error.message}`);
+  //     return null;
+  //   }
+  // };
   // Replace handleKorapayPayment with this Flutterwave function
   const handleFlutterwavePayment = () => {
     setGatewayError((current) => ({ ...current, USD: "" }));

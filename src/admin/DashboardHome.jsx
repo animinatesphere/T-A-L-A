@@ -14,7 +14,7 @@ import {
   Upload,
   Send,
 } from "lucide-react";
-import { apiGet, API_URL, getAuthHeaders } from "../services/api";
+import { adminFetch, apiGet, API_URL } from "../services/api";
 import { useAuth } from "./context/AuthContext";
 import Card, { StatCard } from "./components/ui/Card";
 
@@ -46,7 +46,7 @@ export default function DashboardHome() {
     (async () => {
       try {
         const [subsRes, booksRes, podRes, blogRes, judgeRes] = await Promise.all([
-          fetch(`${API_URL}/submissions`, { headers: getAuthHeaders() }).then((r) => r.json()),
+          adminFetch("/submissions").then((r) => r.json()),
           fetch(`${API_URL}/award-books`).then((r) => r.json()),
           fetch(`${API_URL}/podcasts`).then((r) => r.json()),
           fetch(`${API_URL}/blogs`).then((r) => r.json()),

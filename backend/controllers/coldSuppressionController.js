@@ -1,4 +1,4 @@
-const jwt = require("jsonwebtoken");
+const { verifyUnsubscribeToken } = require("../utils/unsubscribeToken");
 const ColdSuppressionList = require("../models/ColdSuppressionList");
 const ColdContact = require("../models/ColdContact");
 const ColdSend = require("../models/ColdSend");
@@ -56,6 +56,9 @@ const removeSuppression = async (req, res) => {
   }
 };
 
+const escapeHtml = (text) =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
 // GET /api/cold-email/unsubscribe/:token  (public, no auth)
 const unsubscribe = async (req, res) => {
   const renderPage = (title, message, ok) => `<!DOCTYPE html>
@@ -66,13 +69,11 @@ h1{color:${ok ? "#0a6644" : "#b91c1c"};font-size:20px;}p{color:#475569;font-size
 </head><body><div class="card"><h1>${title}</h1><p>${message}</p></div></body></html>`;
 
   try {
-    const { token } = req.params;
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "secret");
-    const email = decoded.email.toLowerCase();
+    const { email, campaignId } = verifyUnsubscribeToken(req.params.token);
 
     await ColdSuppressionList.findOneAndUpdate(
       { email },
-      { email, reason: "unsubscribed", campaignId: decoded.campaignId },
+      { email, reason: "unsubscribed", campaignId },
       { upsert: true, setDefaultsOnInsert: true }
     );
     await ColdContact.updateMany({ email }, { status: "suppressed" });
@@ -81,7 +82,7 @@ h1{color:${ok ? "#0a6644" : "#b91c1c"};font-size:20px;}p{color:#475569;font-size
       { status: "skipped", error: "Unsubscribed" }
     );
 
-    res.send(renderPage("You've been unsubscribed", `${email} will no longer receive emails from us.`, true));
+    res.send(renderPage("You've been unsubscribed", `${escapeHtml(email)} will no longer receive emails from us.`, true));
   } catch (error) {
     res
       .status(400)
